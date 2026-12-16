@@ -236,7 +236,7 @@ function card(r) {
     r.vis === 'team' ? '<span class="tag team">기도팀만 보기</span>' : '',
     waiting ? `<span class="tag wait">${data.admin ? (r.state === 'hidden' ? '숨김' : '승인 대기') : '기도팀 확인 중'}</span>` : '',
   ].join('');
-  const long = r.text.length > 150 && !expanded.has(r.id);
+  const long = r.text.length > (r.official ? 300 : 150) && !expanded.has(r.id);
   const who = r.official ? `${esc(data.settings.churchName)} 기도팀`
     : r.name ? esc(r.name) + (r.anon ? ' <small>(다른 사람에게는 &lsquo;익명&rsquo;으로 보임)</small>' : '') : '익명';
   const prayBtn = waiting ? '' : `<button type="button" class="prayed" data-act="pray" data-id="${esc(r.id)}" aria-pressed="${r.prayedToday}" ${r.prayedToday ? 'disabled' : ''}><span aria-hidden="true">🙏</span> ${r.prayedToday ? '오늘 기도했어요' : '기도했어요'}</button>`;
@@ -290,8 +290,8 @@ function render() {
 
   // 교회 공동 기도제목은 맨 위에 따로
   const official = data.requests.filter(isOfficial).sort(byNewest);
-  $('#official').hidden = !official.length;
-  $('#officialCards').innerHTML = official.map(card).join('');
+  $('#official').hidden = !official.length && !data.admin;
+  $('#officialCards').innerHTML = official.length ? official.map(card).join('') : '<p class="hint">아직 올린 공동 기도제목이 없습니다. 위의 &lsquo;공동 기도제목 올리기&rsquo; 버튼으로 올려 주세요. (최대 1500자)</p>';
 
   if (!tabList().some(([k]) => k === tab)) tab = 'open';
   $('#tabs').innerHTML = tabList().map(([k, name]) => {
@@ -440,7 +440,7 @@ function submitDialog(official = false) {
       '<label><input type="checkbox" name="anon" value="1"> 다른 사람에게는 &lsquo;익명&rsquo;으로 보이게 (기도팀은 이름을 볼 수 있습니다)</label>' +
       `<label>분류<select name="cat">${catOptions('family')}</select></label>`;
   dialog(official ? '공동 기도제목 올리기' : '기도제목 나누기',
-    body + `<label>기도제목 <span class="counter"></span><textarea name="text" required minlength="5" maxlength="500" placeholder="${official ? '예: 다음 주 청년부 수련회를 위해' : '무엇을 위해 기도해 드릴까요?'}"></textarea></label>` +
+    body + `<label>기도제목 <span class="counter"></span><textarea name="text" required minlength="5" maxlength="${official ? 1500 : 500}" placeholder="${official ? '예: 다음 주 청년부 수련회를 위해 / 교회를 위한 공동기도문 (최대 1500자)' : '무엇을 위해 기도해 드릴까요?'}"></textarea></label>` +
     (official ? '' : `<label>공개 범위<select name="vis"><option value="public">모두에게 공개</option><option value="team">기도팀만 보기 (조용히 기도받고 싶어요)</option></select></label>
       ${field('수정용 PIN (숫자 4~8자리)', 'pin', 'text', '', 'required inputmode="numeric" pattern="\\d{4,8}" maxlength="8" autocomplete="off" placeholder="예: 1234"')}
       <p class="hint">나중에 고치거나 &lsquo;응답받았어요&rsquo;를 표시할 때 씁니다. 이 기기에서는 다시 묻지 않으니, 다른 기기를 위해 기억해 두세요.</p>
@@ -469,7 +469,7 @@ function manageDialog(r) {
     field('이름 (또는 별명)', 'name', 'text', r.name, 'maxlength="20"') +
     (r.official ? '' : `<label><input type="checkbox" name="anon" value="1" ${r.anon ? 'checked' : ''}> 다른 사람에게는 &lsquo;익명&rsquo;으로 보이게</label>`) +
     `<label>분류<select name="cat">${catOptions(r.cat)}</select></label>
-     <label>기도제목 <span class="counter"></span><textarea name="text" required minlength="5" maxlength="500">${esc(r.text)}</textarea></label>
+     <label>기도제목 <span class="counter"></span><textarea name="text" required minlength="5" maxlength="${r.official ? 1500 : 500}">${esc(r.text)}</textarea></label>
      <label>공개 범위<select name="vis"><option value="public" ${r.vis === 'public' ? 'selected' : ''}>모두에게 공개</option><option value="team" ${r.vis === 'team' ? 'selected' : ''}>기도팀만 보기</option></select></label>
      ${data.settings.requireApproval && !data.admin ? '<p class="hint">내용을 바꾸면 기도팀이 다시 확인한 뒤 공개됩니다.</p>' : ''}
      <label>응답·감사 나눔 (선택)<textarea name="answer" maxlength="300" placeholder="기도가 응답되었다면 감사의 말을 남겨 주세요.">${esc(r.answer)}</textarea></label>`,
