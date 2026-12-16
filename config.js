@@ -3,5 +3,5 @@
  *   예) "https://script.google.com/macros/s/AKfy.../exec"
  */
 window.PRAYER_CONFIG = {
-  SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwd86fzVUqyESRTkf_WRTWawxH7WuBtkDZ6hNicYVOeB2VJfh3rygPscNVG86kYHOKU/exec"
+  SCRIPT_URL: "https://script.google.com/macros/library/d/1RWJABVW3Fvagbx59MoP1Ctc8993gQv0OKGgvZF1yKxIxqYkNbK4Rwvxu/1"
 };
