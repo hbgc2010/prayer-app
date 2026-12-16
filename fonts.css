@@ -1,0 +1,23 @@
+/* 무료 글꼴: 네이버 나눔글꼴 (SIL Open Font License 1.1). 방문자가 고른 글꼴만 내려받습니다. */
+@font-face{font-family:'Nanum Gothic';font-weight:400;font-display:swap;src:url('fonts/nanum-gothic-400.woff2') format('woff2')}
+@font-face{font-family:'Nanum Gothic';font-weight:700;font-display:swap;src:url('fonts/nanum-gothic-700.woff2') format('woff2')}
+@font-face{font-family:'Nanum Barun Gothic';font-weight:400;font-display:swap;src:url('fonts/nanum-barun-400.woff2') format('woff2')}
+@font-face{font-family:'Nanum Barun Gothic';font-weight:700;font-display:swap;src:url('fonts/nanum-barun-700.woff2') format('woff2')}
+@font-face{font-family:'Nanum Square Neo';font-weight:400;font-display:swap;src:url('fonts/nanum-squareneo-400.woff2') format('woff2')}
+@font-face{font-family:'Nanum Square Neo';font-weight:700;font-display:swap;src:url('fonts/nanum-squareneo-700.woff2') format('woff2')}
+@font-face{font-family:'Nanum Square Round';font-weight:400;font-display:swap;src:url('fonts/nanum-squareround-400.woff2') format('woff2')}
+@font-face{font-family:'Nanum Square Round';font-weight:700;font-display:swap;src:url('fonts/nanum-squareround-700.woff2') format('woff2')}
+@font-face{font-family:'Nanum Myeongjo';font-weight:400;font-display:swap;src:url('fonts/nanum-myeongjo-400.woff2') format('woff2')}
+@font-face{font-family:'Nanum Myeongjo';font-weight:700;font-display:swap;src:url('fonts/nanum-myeongjo-700.woff2') format('woff2')}
+:root[data-font=gothic]{--font:'Nanum Gothic',"Malgun Gothic",sans-serif}
+:root[data-font=barun]{--font:'Nanum Barun Gothic',"Malgun Gothic",sans-serif}
+:root[data-font=squareneo]{--font:'Nanum Square Neo',"Malgun Gothic",sans-serif}
+:root[data-font=squareround]{--font:'Nanum Square Round',"Malgun Gothic",sans-serif}
+:root[data-font=myeongjo]{--font:'Nanum Myeongjo',"Batang","바탕",serif}
+/* 제목 글꼴 (관리자가 따로 고른 경우) */
+:root[data-tfont=system]{--tfont:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif}
+:root[data-tfont=gothic]{--tfont:'Nanum Gothic',"Malgun Gothic",sans-serif}
+:root[data-tfont=barun]{--tfont:'Nanum Barun Gothic',"Malgun Gothic",sans-serif}
+:root[data-tfont=squareneo]{--tfont:'Nanum Square Neo',"Malgun Gothic",sans-serif}
+:root[data-tfont=squareround]{--tfont:'Nanum Square Round',"Malgun Gothic",sans-serif}
+:root[data-tfont=myeongjo]{--tfont:'Nanum Myeongjo',"Batang",serif}

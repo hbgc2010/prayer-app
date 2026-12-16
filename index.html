@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>교회 중보기도</title>
+<link rel="icon" href="app-icon-192.png">
+<link rel="manifest" href="manifest.json?v=1">
+<link rel="apple-touch-icon" href="app-icon-apple.png">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="한빛 중보기도">
+<link rel="stylesheet" href="fonts.css?v=1">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="./" id="brand"><img class="logo" src="logo.webp" alt=""><b><span id="churchName"></span> <span id="appTitle"></span></b></a>
+  <div class="tools">
+    <a class="btn home" id="homeLink" href="#">← 교회 홈페이지</a>
+    <button class="btn glow install" id="installBtn">앱 설치</button>
+    <button class="btn" id="lookBtn" aria-haspopup="dialog">화면 설정</button>
+  </div>
+</header>
+
+<div class="adminbar" id="adminbar" hidden>
+  <button class="btn primary" data-act="official">공동 기도제목 올리기</button>
+  <button class="btn" data-act="pending" id="pendingBtn">승인 대기</button>
+  <button class="btn" data-act="bulletin">주보용 목록</button>
+  <button class="btn" data-act="managers" id="managersBtn">기도팀 추가</button>
+  <button class="btn" data-act="settings" id="settingsBtn">설정</button>
+  <button class="btn" data-act="my-password" id="myPwBtn">내 비밀번호</button>
+  <button class="btn ghost" data-act="logout">로그아웃</button>
+</div>
+
+<main>
+  <section class="hero" id="hero">
+    <div class="hero-text">
+      <p class="eyebrow" id="eyebrow"></p>
+      <h1 id="greeting"></h1>
+      <blockquote class="verse" id="verse" hidden><p id="verseText"></p><cite id="verseRef"></cite></blockquote>
+      <div class="hero-btns">
+        <button class="btn glow" id="shareBtn">기도제목 나누기</button>
+        <button class="btn light" id="prayBtn">함께 기도하기</button>
+      </div>
+      <p class="stats" id="stats"></p>
+    </div>
+  </section>
+
+  <section class="offbox" id="official" aria-label="교회 공동 기도제목" hidden>
+    <div class="sec-head"><span class="eyebrow">CHURCH PRAYER</span><h2 class="sec-title">교회 공동 기도제목</h2></div>
+    <div class="cards" id="officialCards"></div>
+  </section>
+
+  <div class="listhead sec-head"><span class="eyebrow">INTERCESSORY PRAYER</span><h2 class="sec-title">함께 나누는 기도제목</h2></div>
+  <div class="viewbar">
+    <div class="tabs" id="tabs" role="tablist" aria-label="기도제목 구분"></div>
+    <select id="sort" aria-label="정렬">
+      <option value="new">최신순</option>
+      <option value="need">기도가 필요한 순</option>
+      <option value="most">많이 기도한 순</option>
+    </select>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="분류"></div>
+
+  <section class="cards" id="list" aria-live="polite"></section>
+  <div class="more-wrap"><button class="btn" id="moreBtn" hidden>더 보기</button></div>
+</main>
+
+<footer><p class="notice" id="notice"></p><span id="footer"></span> <button type="button" class="adminlink" id="adminBtn">관리자</button></footer>
+
+<div class="pray" id="pray" hidden role="dialog" aria-modal="true" aria-label="함께 기도하기">
+  <div class="pray-top"><span id="prayCount"></span><button class="btn light" id="prayClose">닫기</button></div>
+  <div class="pray-stage" id="prayStage"></div>
+</div>
+
+<dialog id="look">
+  <form method="dialog">
+    <h3>화면 설정</h3>
+    <div class="lk"><span>글씨 크기</span>
+      <div class="seg textsize" role="group" aria-label="글씨 크기"><button type="button" data-size="normal">보통</button><button type="button" data-size="big">크게</button><button type="button" data-size="huge">더 크게</button></div></div>
+    <div class="lk"><span>글꼴</span>
+      <select id="fontSel" aria-label="글꼴"></select>
+      <p class="fontdemo" id="fontDemo">가나다라 마바사 아자차카 · 함께 기도해요 ABC 123</p></div>
+    <div class="lk"><span>화면 밝기</span>
+      <div class="seg theme" role="group" aria-label="화면 밝기"><button type="button" data-mode="auto">자동</button><button type="button" data-mode="day">주간</button><button type="button" data-mode="night">야간</button></div></div>
+    <div class="actions"><button class="btn primary" value="close">닫기</button></div>
+  </form>
+</dialog>
+<dialog id="dlg"><form id="dlgForm"></form></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="config.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>

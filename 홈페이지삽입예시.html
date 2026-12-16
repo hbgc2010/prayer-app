@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>홈페이지에 중보기도 넣기 예시</title>
+<style>body{font-family:"Malgun Gothic",sans-serif;max-width:640px;margin:30px auto;padding:0 16px;background:#f6f7f9}</style>
+</head>
+<body>
+<h1>교회 홈페이지 (예시)</h1>
+<p>아래가 홈페이지에 들어가는 위젯입니다. data-api에 Apps Script 웹 앱 주소를 넣으면 기도제목이 보입니다.</p>
+
+<!-- ▼ 이 두 줄을 홈페이지의 원하는 자리에 붙여 넣으세요. 주소는 우리 교회 주소로 바꿉니다. ▼ -->
+<div id="hanbit-prayer" data-count="4" data-api="https://script.google.com/macros/s/여기에-웹앱주소/exec"></div>
+<script src="widget.js" defer></script>
+<!-- 실제 홈페이지에서는 이렇게 씁니다:
+<script src="https://내아이디.github.io/저장소이름/widget.js" defer></script> -->
+</body>
+</html>
