@@ -232,11 +232,11 @@ function card(r) {
   const waiting = r.state !== 'approved';
   const tags = [
     r.official ? '<span class="tag official">교회 공동기도</span>' : '',
+    r.official && r.week ? `<span class="tag week">${esc(r.week)}</span>` : '',
     `<span class="tag">${esc(label)}</span>`,
     r.vis === 'team' ? '<span class="tag team">기도팀만 보기</span>' : '',
     waiting ? `<span class="tag wait">${data.admin ? (r.state === 'hidden' ? '숨김' : '승인 대기') : '기도팀 확인 중'}</span>` : '',
   ].join('');
-  const long = r.text.length > (r.official ? 300 : 150) && !expanded.has(r.id);
   const who = r.official ? `${esc(data.settings.churchName)} 기도팀`
     : r.name ? esc(r.name) + (r.anon ? ' <small>(다른 사람에게는 &lsquo;익명&rsquo;으로 보임)</small>' : '') : '익명';
   const prayBtn = waiting ? '' : `<button type="button" class="prayed" data-act="pray" data-id="${esc(r.id)}" aria-pressed="${r.prayedToday}" ${r.prayedToday ? 'disabled' : ''}><span aria-hidden="true">🙏</span> ${r.prayedToday ? '오늘 기도했어요' : '기도했어요'}</button>`;
@@ -249,8 +249,8 @@ function card(r) {
     <button type="button" class="btn small danger" data-act="del" data-id="${esc(r.id)}">삭제</button></div>` : '';
   return `<article class="card" id="r-${esc(r.id)}" style="--c:${color}">
     <div class="meta">${tags}<time>${ago(r.created)}</time></div>
-    <p class="body ${long ? 'clamp' : ''}">${esc(r.text)}</p>
-    ${long ? `<button type="button" class="readmore" data-act="more" data-id="${esc(r.id)}">전체 보기</button>` : ''}
+    <p class="body clamp">${esc(r.text)}</p>
+    <button type="button" class="readmore" data-act="more" data-id="${esc(r.id)}" hidden>전체 보기 ▸</button>
     <p class="by">— ${who}</p>
     ${r.answered ? `<div class="thanks"><b>🎉 응답받았어요, 감사합니다</b>${r.answer ? `<p>${esc(r.answer)}</p>` : ''}</div>` : ''}
     <div class="actions-row">${prayBtn}${waiting ? '' : `<button type="button" class="link" data-act="cmt" data-id="${esc(r.id)}">응원 한마디${r.comments.length ? ` (${r.comments.length})` : ''}</button><button type="button" class="link" data-act="share" data-id="${esc(r.id)}">공유</button>`}<button type="button" class="link spacer" data-act="manage" data-id="${esc(r.id)}">${r.mine || data.admin ? '수정·관리' : '내 글 관리'}</button>${count}</div>
@@ -291,7 +291,8 @@ function render() {
   // 교회 공동 기도제목은 맨 위에 따로
   const official = data.requests.filter(isOfficial).sort(byNewest);
   $('#official').hidden = !official.length && !data.admin;
-  $('#officialCards').innerHTML = official.length ? official.map(card).join('') : '<p class="hint">아직 올린 공동 기도제목이 없습니다. 위의 &lsquo;공동 기도제목 올리기&rsquo; 버튼으로 올려 주세요. (최대 1500자)</p>';
+  const older = official.slice(1);
+  $('#officialCards').innerHTML = official.length ? card(official[0]) + (older.length ? `<details class="older" ${olderOpen ? 'open' : ''}><summary>이전 공동 기도제목 ${older.length}개 더 보기</summary><div class="cards">${older.map(card).join('')}</div></details>` : '') : '<p class="hint">아직 올린 공동 기도제목이 없습니다. 위의 &lsquo;공동 기도제목 올리기&rsquo; 버튼으로 올려 주세요. (최대 1500자)</p>';
 
   if (!tabList().some(([k]) => k === tab)) tab = 'open';
   $('#tabs').innerHTML = tabList().map(([k, name]) => {
@@ -362,7 +363,7 @@ document.addEventListener('click', async (e) => {
   if (!r) return;
   const act = b.dataset.act;
   if (act === 'pray') doPray(r);
-  else if (act === 'more') { expanded.add(r.id); render(); }
+  else if (act === 'more') readDialog(r);
   else if (act === 'cmt') { openCmts.has(r.id) ? openCmts.delete(r.id) : openCmts.add(r.id); render(); }
   else if (act === 'share') shareRequest(r);
   else if (act === 'manage') manageDialog(r);
@@ -402,8 +403,9 @@ async function shareRequest(r) {
 }
 
 /* ---------- 대화창 ---------- */
-function dialog(title, body, okLabel, onOk, extra = '') {
+function dialog(title, body, okLabel, onOk, extra = '', wide = false) {
   const form = $('#dlgForm');
+  $('#dlg').classList.toggle('wide', !!wide);
   form.innerHTML = `<h3>${title}</h3>${body}<p class="err" id="dlgErr" role="alert"></p><div class="actions">${extra}<button type="button" class="btn ghost" id="dlgCancel">닫기</button>${okLabel ? `<button class="btn primary" id="dlgOk">${okLabel}</button>` : ''}</div>`;
   $('#dlgCancel').onclick = () => $('#dlg').close();
   form.onsubmit = async (e) => {
@@ -430,11 +432,48 @@ const counter = () => {
   ta.addEventListener('input', upd); upd();
 };
 
+/* ---------- 긴 글 읽기 · 주간 표시 ---------- */
+let olderOpen = false;
+document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('older')) olderOpen = e.target.open; }, true);
+function readDialog(r) {
+  const who = r.official ? `${esc(data.settings.churchName)} 기도팀` : r.name ? esc(r.name) : '익명';
+  const head = r.official ? `교회 공동 기도제목${r.week ? ' · ' + esc(r.week) : ''}` : esc(data.cats[r.cat] || '기타');
+  const pray = r.state === 'approved' ? `<button type="button" class="btn primary left" data-act="pray" data-id="${esc(r.id)}" ${r.prayedToday ? 'disabled' : ''}>🙏 ${r.prayedToday ? '오늘 기도했어요' : '기도했어요'}</button>` : '';
+  dialog(head, `<div class="reader"><p class="body">${esc(r.text)}</p><p class="by">— ${who}</p></div>`, '', null, pray, true);
+}
+function fit() {
+  document.querySelectorAll('.card .body.clamp').forEach((p) => {
+    const b = p.nextElementSibling;
+    if (b && b.classList.contains('readmore')) b.hidden = !(p.scrollHeight > p.clientHeight + 2);
+  });
+}
+new MutationObserver(() => requestAnimationFrame(fit)).observe(document.querySelector('main'), { childList: true, subtree: true });
+addEventListener('resize', () => requestAnimationFrame(fit));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+const weekChoices = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - d.getDay());   // 이번 주 주일(일요일) 기준
+  const inMonth = Math.ceil(d.getDate() / 7);
+  const doy = Math.round((d - new Date(d.getFullYear(), 0, 1)) / 86400000) + 1;
+  return [`${d.getMonth() + 1}월 ${inMonth}주차`, `${d.getFullYear()}년 제${Math.ceil(doy / 7)}주`];
+};
+const weekField = (val, preset) => {
+  const ch = weekChoices();
+  return `<label>주간 표시 (선택)<input type="text" name="week" maxlength="30" value="${esc(preset ? ch[0] : val)}" placeholder="예: ${ch[0]}"></label>
+    <div class="weekquick" role="group" aria-label="주간 빠른 입력">${ch.map((x) => `<button type="button" class="btn small" data-week="${esc(x)}">${esc(x)}</button>`).join('')}<button type="button" class="btn small ghost" data-week="">표시 안 함</button></div>`;
+};
+const weekQuick = () => {
+  const inp = $('#dlgForm [name=week]');
+  if (!inp) return;
+  $('#dlgForm').querySelectorAll('[data-week]').forEach((b) => { b.onclick = () => { inp.value = b.dataset.week; inp.focus(); }; });
+};
+
 /* ---------- 기도제목 나누기 ---------- */
 function submitDialog(official = false) {
   const body = official
     ? `<p class="hint">교회 전체가 함께 기도할 제목을 올립니다. 첫 화면 맨 위에 표시됩니다.</p>
-       <label>분류<select name="cat">${catOptions('church')}</select></label>`
+       <label>분류<select name="cat">${catOptions('church')}</select></label>
+       ${weekField('', true)}`
     : `<p class="hint">가까운 이야기일수록 조심스럽게 적어 주세요. ${data.settings.requireApproval ? '기도팀이 확인한 뒤 공개됩니다.' : '올리면 바로 공개됩니다.'}</p>` +
       field('이름 (또는 별명)', 'name', 'text', store.get('name') || '', 'maxlength="20" placeholder="예: 김은혜 집사" autocomplete="off"') +
       '<label><input type="checkbox" name="anon" value="1"> 다른 사람에게는 &lsquo;익명&rsquo;으로 보이게 (기도팀은 이름을 볼 수 있습니다)</label>' +
@@ -455,7 +494,7 @@ function submitDialog(official = false) {
       render();
       toast(official ? '공동 기도제목을 올렸습니다.' : res.state === 'approved' ? '기도제목을 올렸습니다. 함께 기도하겠습니다.' : '올렸습니다. 기도팀이 확인한 뒤 공개됩니다.');
     });
-  counter();
+  counter(); weekQuick();
 }
 $('#shareBtn').addEventListener('click', () => submitDialog(false));
 
@@ -468,6 +507,7 @@ function manageDialog(r) {
     (needPin ? field('수정용 PIN', 'pin', 'text', pinSaved, 'required inputmode="numeric" maxlength="8" autocomplete="off"') + '<p class="hint">올릴 때 정한 숫자입니다. 글을 올린 기기에서는 묻지 않습니다.</p>' : '') +
     field('이름 (또는 별명)', 'name', 'text', r.name, 'maxlength="20"') +
     (r.official ? '' : `<label><input type="checkbox" name="anon" value="1" ${r.anon ? 'checked' : ''}> 다른 사람에게는 &lsquo;익명&rsquo;으로 보이게</label>`) +
+    (r.official ? weekField(r.week || '', false) : '') +
     `<label>분류<select name="cat">${catOptions(r.cat)}</select></label>
      <label>기도제목 <span class="counter"></span><textarea name="text" required minlength="5" maxlength="${r.official ? 1500 : 500}">${esc(r.text)}</textarea></label>
      <label>공개 범위<select name="vis"><option value="public" ${r.vis === 'public' ? 'selected' : ''}>모두에게 공개</option><option value="team" ${r.vis === 'team' ? 'selected' : ''}>기도팀만 보기</option></select></label>
@@ -475,7 +515,7 @@ function manageDialog(r) {
      <label>응답·감사 나눔 (선택)<textarea name="answer" maxlength="300" placeholder="기도가 응답되었다면 감사의 말을 남겨 주세요.">${esc(r.answer)}</textarea></label>`,
     '수정 저장',
     async (f) => {
-      const o = withPin({ id: r.id, name: f.get('name'), anon: f.get('anon') || '', cat: f.get('cat'), text: f.get('text'), vis: f.get('vis') });
+      const o = withPin({ id: r.id, name: f.get('name'), anon: f.get('anon') || '', cat: f.get('cat'), text: f.get('text'), vis: f.get('vis'), ...(r.official ? { week: f.get('week') || '' } : {}) });
       await api('req_edit', o);
       if (needPin) store.set('pin_' + r.id, o.pin);
       await load();
@@ -529,7 +569,7 @@ function showPray() {
   const r = queue[qi];
   $('#prayCount').textContent = `${qi + 1} / ${queue.length}`;
   stage.innerHTML = `<div class="bar-progress"><i style="width:${(qi / queue.length) * 100}%"></i></div>
-    <div class="pray-card"><span class="tag ${r.official ? 'official' : ''}">${r.official ? '교회 공동기도' : esc(data.cats[r.cat] || '기타')}</span>
+    <div class="pray-card"><span class="tag ${r.official ? 'official' : ''}">${r.official ? '교회 공동기도' + (r.week ? ' · ' + esc(r.week) : '') : esc(data.cats[r.cat] || '기타')}</span>
     <p class="body">${esc(r.text)}</p><p class="by">— ${r.official ? esc(data.settings.churchName) + ' 기도팀' : esc(r.name || '익명')}</p></div>
     <p class="pray-guide">잠시 눈을 감고, 이 제목을 위해 마음을 모아 기도해 주세요.</p>
     <div class="pray-btns"><button class="btn glow" id="prayDo">🙏 ${r.prayedToday ? '다음 기도제목으로' : '기도했어요'}</button><button class="btn light" id="praySkip">건너뛰기</button></div>`;
@@ -704,7 +744,7 @@ function bulletinDialog() {
   const members = open.filter((r) => !r.official);
   const txt = [`[${s.churchName} ${s.title}] ${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`,
     s.verse ? `\n"${s.verse}" ${s.verseRef ? `(${s.verseRef})` : ''}` : '',
-    official.length ? '\n■ 교회 공동 기도제목\n' + official.map((r) => `- ${r.text.replace(/\s*\n\s*/g, ' ')}`).join('\n') : '',
+    official.length ? '\n■ 교회 공동 기도제목' + (official[0].week ? ` (${official[0].week})` : '') + '\n' + official.map((r) => `- ${r.text.replace(/\s*\n\s*/g, ' ')}`).join('\n') : '',
     members.length ? '\n■ 성도 기도제목\n' + members.map(line).join('\n') : '',
   ].filter(Boolean).join('\n');
   dialog('주보용 목록', `<p class="hint">공개된 &lsquo;기도 중&rsquo; 제목만 담았습니다. 기도팀 전용과 익명 이름은 들어가지 않습니다. 필요한 부분만 고쳐 쓰세요.</p><textarea class="paste" name="paste">${esc(txt)}</textarea>`, '복사', async (f) => {

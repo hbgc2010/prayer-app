@@ -56,7 +56,7 @@
       var ul = el('ul');
       d.items.forEach(function (it) {
         var li = el('li');
-        li.appendChild(el('span', it.official ? 'tag o' : 'tag', it.official ? '교회 공동기도' : it.cat));
+        li.appendChild(el('span', it.official ? 'tag o' : 'tag', it.official ? '교회 공동기도' + (it.week ? ' · ' + it.week : '') : it.cat));
         li.appendChild(el('p', '', it.text));
         li.appendChild(el('small', '', '— ' + it.name + (it.prayers ? ' · ' + it.prayers + '번 함께 기도' : '')));
         ul.appendChild(li);

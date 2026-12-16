@@ -123,6 +123,14 @@ img{display:block;max-width:100%}
 .offbox{margin:44px var(--pad) 0}
 .offbox .cards{padding:0}
 .offbox .card{border-color:var(--primary)}
+.offbox>.cards{grid-template-columns:1fr}
+.offbox .card .body{max-width:52em}
+.offbox .older{margin:12px var(--pad) 0}
+.offbox .older>summary{display:flex;align-items:center;min-height:var(--h);padding:0 16px;border:1px dashed var(--strong-line);border-radius:var(--r);background:var(--surface);color:var(--ink2);font-weight:600;cursor:pointer;list-style:none}
+.offbox .older>summary::-webkit-details-marker{display:none}
+.offbox .older>summary::before{content:"▸";margin-right:8px;transition:transform .2s}
+.offbox .older[open]>summary::before{transform:rotate(90deg)}
+.offbox .older>.cards{padding:14px 0 0}
 
 /* ===== 목록 도구줄 ===== */
 .listhead{padding:46px var(--pad) 0}
@@ -152,11 +160,14 @@ select:focus,input:focus,textarea:focus{outline:0;border-color:var(--primary);bo
 .tag{display:inline-block;padding:0 10px;border-radius:6px;background:color-mix(in srgb,var(--c) 22%,var(--surface));color:color-mix(in srgb,var(--c) 45%,var(--ink));font-weight:800;font-size:13px;line-height:24px;border:1px solid color-mix(in srgb,var(--c) 65%,transparent)}
 .tag.official{background:var(--primary);color:#fff;border-color:var(--primary)}
 :root[data-theme=night] .tag.official{color:#08121c}
+.tag.week{background:#fff1e0;color:#8a3d00;border-color:#f0b878}
+:root[data-theme=night] .tag.week{background:#3a2610;color:#ffc58a;border-color:#7a5420}
 .tag.team{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .tag.wait{background:#fff6dc;color:#6b4a00;border-color:#ecd48a}
 .card .body{margin:0;white-space:pre-line;overflow-wrap:anywhere;font-size:1.14rem;line-height:1.8;font-weight:500;color:var(--ink);letter-spacing:-.02em}
-.card .body.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
-.card .readmore{align-self:flex-start;border:0;background:none;padding:0;color:var(--primary);font-weight:600;font-size:.9rem}
+.card .body.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;line-clamp:5;overflow:hidden}
+.card .readmore{align-self:flex-start;min-height:34px;border:1px solid var(--primary);border-radius:var(--r-sm);background:none;padding:0 12px;color:var(--primary);font-weight:700;font-size:.9rem}
+.card .readmore:hover{background:var(--hover)}
 .card .by{margin:0;color:var(--ink2);font-size:.95rem;font-weight:700}
 .thanks{margin:0;padding:12px 14px;border-radius:var(--r-sm);background:var(--hover);border-left:3px solid var(--primary)}
 .thanks b{display:block;margin-bottom:2px;font-size:.9rem;color:var(--primary)}
@@ -213,7 +224,7 @@ footer{margin-top:40px;background:var(--band);color:#9aa9b8;text-align:center;pa
 .bar-progress i{display:block;height:100%;background:#8cc2f0;transition:width .4s}
 
 /* ===== 팝업 ===== */
-dialog{width:min(520px,94vw);max-height:90vh;border:1px solid var(--line);border-radius:var(--r);padding:0;background:var(--surface);color:var(--ink)}
+dialog{width:min(520px,94vw);max-height:90vh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--r);padding:0;background:var(--surface);color:var(--ink)}
 dialog form{padding:24px 24px 22px}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog h3{font-family:var(--tfont,var(--font));margin:0 0 16px;padding-bottom:14px;border-bottom:1px solid var(--line);font-size:19px;font-weight:700;letter-spacing:-.03em}
@@ -279,3 +290,52 @@ dialog ol{padding-left:1.3em}
 :root[data-text=huge]{font-size:137.5%}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 @media print{.bar,.adminbar,.hero,.viewbar,.listhead,.chips,.actions-row,.admin-row,.cmts,footer,.toast{display:none!important}}
+
+/* ===== 긴 글 읽기 창 · 주간 표시 ===== */
+dialog.wide{width:min(760px,94vw)}
+.reader .body{margin:0 0 14px;white-space:pre-line;overflow-wrap:anywhere;font-size:1.12rem;line-height:1.9;font-weight:500;letter-spacing:-.02em}
+.reader .by{margin:0;color:var(--ink2);font-weight:700}
+.weekquick{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 14px}
+dialog .actions{position:sticky;bottom:0;background:var(--surface);margin-bottom:-22px;padding-bottom:18px}
+
+/* ===== PC: 넓은 화면에서 글줄이 너무 길어지지 않게 ===== */
+@media (min-width:1024px){
+  .hero{min-height:360px}
+  .card{padding:24px 24px 18px}
+  .offbox .card{padding:26px 30px 18px}
+  .offbox .card .body{font-size:1.2rem}
+  .offbox .card .actions-row{max-width:52em}
+}
+
+/* ===== 모바일: 한 손으로 누르기 편하게 ===== */
+@media (max-width:760px){
+  .tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .viewbar{gap:8px}
+  .viewbar #sort{width:100%}
+  .cards{gap:12px}
+  .card{padding:18px 16px 14px;gap:10px}
+  .card .body{font-size:1.06rem;line-height:1.75}
+  .prayed{flex:1 1 auto;justify-content:center;min-height:46px}
+  .actions-row{gap:4px}
+  .link{padding:10px 8px}
+  .cmts form{flex-wrap:wrap}
+  .cmts form input[name=text]{flex:1 1 100%;order:3}
+  .cmts form .btn{margin-left:auto}
+  .adminbar{gap:6px}
+  .adminbar .btn{flex:1 1 calc(50% - 6px);min-height:42px}
+  .adminbar .btn.ghost{margin-left:0}
+  .offbox .older{margin-inline:16px}
+  .hero{padding:26px 20px;min-height:260px}
+  .hero h1{font-size:clamp(24px,7vw,32px)}
+  /* 팝업은 아래에서 올라오는 시트 모양 */
+  dialog{width:100vw;max-width:100vw;max-height:92dvh;margin:auto 0 0;border-radius:14px 14px 0 0;border-bottom:0}
+  dialog.wide{width:100vw}
+  dialog .actions .btn{flex:1 1 auto;min-height:46px}
+  dialog input,dialog select,dialog textarea{font-size:16px}
+  footer{padding-bottom:calc(46px + env(safe-area-inset-bottom))}
+}
+@media (max-width:380px){
+  .tools .btn{padding:0 12px}
+  .tools #installBtn{display:none}
+}
