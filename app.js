@@ -21,6 +21,13 @@ let data = { settings: {}, cats: {}, requests: [], admin: false, pending: 0, wee
 let tab = 'open';
 let cat = '';
 let shown = PAGE;
+let offShown = 10;
+let lastView = '';
+const viewOf = () => (location.hash === '#official' ? 'official' : location.hash === '#personal' ? 'personal' : 'home');
+const PHOTO_ONLY = '(사진으로 올린 기도제목)';
+const photoOnly = (r) => !!r.photo && r.text === PHOTO_ONLY;
+const photoUrl = (id, w) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}`;
+const picHtml = (r) => (r.photo ? `<button type="button" class="pic" data-act="more" data-id="${esc(r.id)}" aria-label="사진 크게 보기"><img loading="lazy" src="${photoUrl(r.photo, 900)}" alt="올린 사진"><span>눌러서 크게 보기</span></button>` : '');
 const openCmts = new Set();
 const expanded = new Set();
 
@@ -98,15 +105,21 @@ setInterval(applyTheme, 60000);
 const FONTS = { system: '기본 (맑은 고딕)', gothic: '나눔고딕', barun: '나눔바른고딕', squareneo: '나눔스퀘어 네오', squareround: '나눔스퀘어 라운드', myeongjo: '나눔명조' };
 function applyFont(over) {
   const s = over || data.settings;
-  const mine = over ? '' : store.get('font');
-  const f = FONTS[mine] ? mine : (FONTS[s.font] ? s.font : 'system');
-  const t = !FONTS[mine] && FONTS[s.titleFont] ? s.titleFont : '';
+  const f = FONTS[s.font] ? s.font : 'system';
+  const t = FONTS[s.titleFont] ? s.titleFont : '';
   const el = document.documentElement;
   if (f === 'system') delete el.dataset.font; else el.dataset.font = f;
   if (t) el.dataset.tfont = t; else delete el.dataset.tfont;
-  if (!over) $('#fontSel').value = f;
-}$('#fontSel').innerHTML = Object.entries(FONTS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-$('#fontSel').addEventListener('change', (e) => { store.set('font', e.target.value); applyFont(); });
+}
+const BRAND_SIZES = { m: '보통', l: '크게', xl: '아주 크게' };
+function applyBrand(s) {
+  const el = document.documentElement;
+  const title = String(s.title ?? '').trim();
+  el.dataset.brand = BRAND_SIZES[s.brandSize] ? s.brandSize : 'l';
+  if (/^#[0-9a-f]{6}$/i.test(s.brandColor || '')) el.style.setProperty('--brand-color', s.brandColor); else el.style.removeProperty('--brand-color');
+  $('#appTitle').textContent = title;
+  $('#brand b').hidden = !title;
+}
 $('#lookBtn').addEventListener('click', () => $('#look').showModal());
 $('#look').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
@@ -180,9 +193,10 @@ const isMobile = isIOS || /Android/i.test(ua);
 const isInstalled = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let installPrompt = null;
 $('#installBtn').hidden = isInstalled;
+$('#installBanner').hidden = isInstalled || !isMobile;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
-addEventListener('appinstalled', () => { $('#installBtn').hidden = true; toast('설치했습니다. 홈 화면에서 열어 보세요.'); });
-$('#installBtn').addEventListener('click', () => {
+addEventListener('appinstalled', () => { $('#installBtn').hidden = true; $('#installBanner').hidden = true; toast('설치했습니다. 홈 화면에서 열어 보세요.'); });
+function doInstall() {
   if (installPrompt) { const p = installPrompt; installPrompt = null; p.prompt(); return; }
   const inApp = /KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(ua);
   const steps = inApp ? ['지금 화면에서는 설치할 수 없습니다.', '메뉴에서 "다른 브라우저로 열기"를 누르세요.', (isIOS ? 'Safari' : 'Chrome') + '에서 "앱 설치"를 다시 누르세요.']
@@ -190,7 +204,9 @@ $('#installBtn').addEventListener('click', () => {
     : !isMobile ? ['Chrome 또는 Edge로 이 주소를 엽니다.', '주소창 오른쪽의 설치 아이콘이나 브라우저 메뉴를 누르세요.', '"앱 설치"를 누르면 끝입니다. 이미 설치했다면 나오지 않습니다.']
     : ['브라우저 메뉴(⋮ 또는 ≡)를 누르세요.', '"앱 설치" 또는 "홈 화면에 추가"를 누르세요.', '"설치"를 누르면 끝입니다.'];
   dialog('앱 설치 방법', `<ol>${steps.map((t) => `<li>${t}</li>`).join('')}</ol>`, '확인', async () => {});
-});
+}
+$('#installBtn').addEventListener('click', doInstall);
+$('#installBtn2').addEventListener('click', doInstall);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* ---------- 목록 만들기 ---------- */
@@ -206,6 +222,8 @@ function ago(t) {
 }
 const isOpen = (r) => r.state === 'approved' && !r.answered && r.vis === 'public';
 const isOfficial = (r) => r.official && isOpen(r);
+const officialAll = () => data.requests.map((r, i) => [r, i]).filter(([r]) => r.official && r.state === 'approved' && r.vis === 'public')
+  .sort((a, b) => (b[0].created - a[0].created) || (b[1] - a[1])).map((x) => x[0]);
 const byNewest = (a, b) => b.created - a.created;
 const SORTS = {
   new: byNewest,
@@ -239,7 +257,7 @@ function card(r) {
   ].join('');
   const who = r.official ? `${esc(data.settings.churchName)} 기도팀`
     : r.name ? esc(r.name) + (r.anon ? ' <small>(다른 사람에게는 &lsquo;익명&rsquo;으로 보임)</small>' : '') : '익명';
-  const prayBtn = waiting ? '' : `<button type="button" class="prayed" data-act="pray" data-id="${esc(r.id)}" aria-pressed="${r.prayedToday}" ${r.prayedToday ? 'disabled' : ''}><span aria-hidden="true">🙏</span> ${r.prayedToday ? '오늘 기도했어요' : '기도했어요'}</button>`;
+  const prayBtn = waiting ? '' : `<button type="button" class="prayed" data-act="pray" data-id="${esc(r.id)}" aria-pressed="${r.prayedToday}" ${r.prayedToday ? 'disabled' : ''}>${r.prayedToday ? '오늘 기도했어요' : '기도했어요'}</button>`;
   const count = waiting ? '' : `<p class="count">${r.prayers ? `함께 기도한 횟수 <b>${r.prayers}</b>번 · <b>${r.people}</b>명` : '첫 번째로 기도해 주세요'}</p>`;
   const cmts = openCmts.has(r.id) ? `<div class="cmts"><ul>${r.comments.map((c) => `<li><b>${esc(c.name)}</b>${esc(c.text)}${data.admin ? `<button type="button" data-act="cmtdel" data-id="${esc(r.id)}" data-cid="${esc(c.id)}">삭제</button>` : ''}</li>`).join('') || '<li class="hint">아직 응원 글이 없습니다. 따뜻한 한마디를 남겨 주세요.</li>'}</ul>
     <form data-cmt="${esc(r.id)}"><input type="text" name="name" maxlength="20" placeholder="이름" aria-label="이름" value="${esc(store.get('name') || '')}"><input type="text" name="text" maxlength="100" placeholder="응원 한마디 (100자)" aria-label="응원 한마디" required><button class="btn">남기기</button></form></div>` : '';
@@ -249,10 +267,10 @@ function card(r) {
     <button type="button" class="btn small danger" data-act="del" data-id="${esc(r.id)}">삭제</button></div>` : '';
   return `<article class="card" id="r-${esc(r.id)}" style="--c:${color}">
     <div class="meta">${tags}<time>${ago(r.created)}</time></div>
-    <p class="body clamp">${esc(r.text)}</p>
-    <button type="button" class="readmore" data-act="more" data-id="${esc(r.id)}" hidden>전체 보기 ▸</button>
+    ${picHtml(r)}${photoOnly(r) ? '' : `<p class="body clamp">${esc(r.text)}</p>
+    <button type="button" class="readmore" data-act="more" data-id="${esc(r.id)}" hidden>전체 보기 ▸</button>`}
     <p class="by">— ${who}</p>
-    ${r.answered ? `<div class="thanks"><b>🎉 응답받았어요, 감사합니다</b>${r.answer ? `<p>${esc(r.answer)}</p>` : ''}</div>` : ''}
+    ${r.answered ? `<div class="thanks"><b>응답받았어요, 감사합니다</b>${r.answer ? `<p>${esc(r.answer)}</p>` : ''}</div>` : ''}
     <div class="actions-row">${prayBtn}${waiting ? '' : `<button type="button" class="link" data-act="cmt" data-id="${esc(r.id)}">응원 한마디${r.comments.length ? ` (${r.comments.length})` : ''}</button><button type="button" class="link" data-act="share" data-id="${esc(r.id)}">공유</button>`}<button type="button" class="link spacer" data-act="manage" data-id="${esc(r.id)}">${r.mine || data.admin ? '수정·관리' : '내 글 관리'}</button>${count}</div>
     ${cmts}${adminRow}</article>`;
 }
@@ -265,10 +283,10 @@ function render() {
   applyTextSize();
   applyFont();
   $('#churchName').textContent = s.churchName;
-  $('#appTitle').textContent = s.title;
-  document.title = `${s.churchName} ${s.title}`;
+  applyBrand(s);
+  document.title = `${s.churchName} ${s.title || ''}`.trim();
   $('#greeting').textContent = s.greeting;
-  $('#footer').textContent = `${s.churchName} ${s.title}`;
+  $('#footer').textContent = `${s.churchName} ${s.title || ''}`.trim();
   $('#notice').textContent = s.notice || NOTICE;
   $('#verse').hidden = !s.verse;
   $('#verseText').textContent = s.verse || '';
@@ -286,13 +304,13 @@ function render() {
 
   const openCount = data.requests.filter(isOpen).length;
   $('#stats').innerHTML = `기도 중인 제목 <b>${openCount}</b>개 · 이번 주 <b>${data.weekPrayers}</b>번 함께 기도했어요`;
-  $('#prayBtn').hidden = !openCount && !data.requests.some((r) => r.state === 'approved' && !r.answered);
 
-  // 교회 공동 기도제목은 맨 위에 따로
-  const official = data.requests.filter(isOfficial).sort(byNewest);
-  $('#official').hidden = !official.length && !data.admin;
-  const older = official.slice(1);
-  $('#officialCards').innerHTML = official.length ? card(official[0]) + (older.length ? `<details class="older" ${olderOpen ? 'open' : ''}><summary>이전 공동 기도제목 ${older.length}개 더 보기</summary><div class="cards">${older.map(card).join('')}</div></details>` : '') : '<p class="hint">아직 올린 공동 기도제목이 없습니다. 위의 &lsquo;공동 기도제목 올리기&rsquo; 버튼으로 올려 주세요. (최대 1500자)</p>';
+  // 처음 화면의 폴더 두 개
+  const offs = officialAll();
+  $('#fOffCount').textContent = offs.length;
+  $('#fOffSub').textContent = offs.length && offs[0].week ? `가장 최근: ${offs[0].week}` : '교회 전체가 함께 드리는 기도';
+  $('#fPerCount').textContent = data.requests.filter((r) => inTab(r, 'open')).length;
+  $('#offAdd').hidden = !data.admin;
 
   if (!tabList().some(([k]) => k === tab)) tab = 'open';
   $('#tabs').innerHTML = tabList().map(([k, name]) => {
@@ -311,7 +329,22 @@ function render() {
   $('#list').innerHTML = list.slice(0, shown).map(card).join('') || `<div class="empty-msg">${emptyText()}</div>`;
   $('#moreBtn').hidden = list.length <= shown;
   $('#sort').hidden = tab === 'thanks';
+  renderOfficialList();
+  showView();
 }
+function renderOfficialList() {
+  const offs = officialAll();
+  $('#officialList').innerHTML = offs.slice(0, offShown).map(card).join('') || '<div class="empty-msg">아직 올라온 교회 공동 기도제목이 없습니다.</div>';
+  $('#offMoreBtn').hidden = offs.length <= offShown;
+}
+function showView() {
+  const v = viewOf();
+  $('#home').hidden = v !== 'home';
+  $('#viewOfficial').hidden = v !== 'official';
+  $('#viewPersonal').hidden = v !== 'personal';
+  if (v !== lastView) { lastView = v; window.scrollTo(0, 0); }
+}
+addEventListener('hashchange', () => render());
 function emptyText() {
   if (tab === 'thanks') return '아직 응답 소식이 없습니다. 기도의 열매를 나눠 주세요.';
   if (tab === 'mine') return '이 기기에서 올린 기도제목이 여기에 모입니다.';
@@ -334,6 +367,7 @@ $('#chips').addEventListener('click', (e) => {
 });
 $('#sort').addEventListener('change', () => { shown = PAGE; render(); });
 $('#moreBtn').addEventListener('click', () => { shown += PAGE; render(); });
+$('#offMoreBtn').addEventListener('click', () => { offShown += 10; render(); });
 
 /* ---------- 카드 안의 버튼 ---------- */
 const find = (id) => data.requests.find((r) => r.id === id);
@@ -438,8 +472,8 @@ document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.
 function readDialog(r) {
   const who = r.official ? `${esc(data.settings.churchName)} 기도팀` : r.name ? esc(r.name) : '익명';
   const head = r.official ? `교회 공동 기도제목${r.week ? ' · ' + esc(r.week) : ''}` : esc(data.cats[r.cat] || '기타');
-  const pray = r.state === 'approved' ? `<button type="button" class="btn primary left" data-act="pray" data-id="${esc(r.id)}" ${r.prayedToday ? 'disabled' : ''}>🙏 ${r.prayedToday ? '오늘 기도했어요' : '기도했어요'}</button>` : '';
-  dialog(head, `<div class="reader"><p class="body">${esc(r.text)}</p><p class="by">— ${who}</p></div>`, '', null, pray, true);
+  const pray = r.state === 'approved' ? `<button type="button" class="btn primary left" data-act="pray" data-id="${esc(r.id)}" ${r.prayedToday ? 'disabled' : ''}>${r.prayedToday ? '오늘 기도했어요' : '기도했어요'}</button>` : '';
+  dialog(head, `<div class="reader">${r.photo ? `<img class="bigpic" src="${photoUrl(r.photo, 1600)}" alt="올린 사진">` : ''}${photoOnly(r) ? '' : `<p class="body">${esc(r.text)}</p>`}<p class="by">— ${who}</p></div>`, '', null, pray, true);
 }
 function fit() {
   document.querySelectorAll('.card .body.clamp').forEach((p) => {
@@ -469,34 +503,69 @@ const weekQuick = () => {
 };
 
 /* ---------- 기도제목 나누기 ---------- */
+function photoChooser() {
+  return `<div class="howto"><p class="howhead">어떻게 올리시겠어요?</p>
+    <div class="how3">
+      <button type="button" class="how" id="howText"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg><b>글로 쓰기</b></button>
+      <label class="how"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><b>사진 찍기</b><input type="file" accept="image/*" capture="environment" id="camIn"></label>
+      <label class="how"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M5 18l5-5 4 4 2-2 3 3"/></svg><b>사진첩에서 고르기</b><input type="file" accept="image/*" id="galIn"></label>
+    </div>
+    <div class="photoprev" id="photoPrev" hidden><img alt="올릴 사진 미리보기"><div><b>이 사진을 올립니다</b><button type="button" class="btn small" id="photoDel">사진 빼기</button></div></div>
+    <p class="hint">손글씨로 적은 기도제목을 사진으로 찍어 올려도 됩니다.</p></div>`;
+}
+function photoSetup() {
+  const st = { blob: null };
+  const prev = $('#photoPrev');
+  const pick = async (file) => {
+    if (!file) return;
+    try { st.blob = await shrinkImage(file, 1400, 0.82); } catch (err) { $('#dlgErr').textContent = err.message; return; }
+    $('#dlgErr').textContent = '';
+    prev.querySelector('img').src = URL.createObjectURL(st.blob);
+    prev.hidden = false;
+    $('#dlgForm [name=text]').placeholder = '사진만 올려도 됩니다. 덧붙일 말이 있으면 적어 주세요.';
+  };
+  ['#camIn', '#galIn'].forEach((s) => { $(s).onchange = (e) => { pick(e.target.files[0]); e.target.value = ''; }; });
+  $('#photoDel').onclick = () => { st.blob = null; prev.hidden = true; };
+  $('#howText').onclick = () => $('#dlgForm [name=text]').focus();
+  return st;
+}
 function submitDialog(official = false) {
+  let st = { blob: null };
   const body = official
-    ? `<p class="hint">교회 전체가 함께 기도할 제목을 올립니다. 첫 화면 맨 위에 표시됩니다.</p>
+    ? `<p class="hint">교회 전체가 함께 기도할 제목을 올립니다. &lsquo;교회 공동 기도제목&rsquo; 폴더에 들어갑니다.</p>${photoChooser()}
        <label>분류<select name="cat">${catOptions('church')}</select></label>
        ${weekField('', true)}`
-    : `<p class="hint">가까운 이야기일수록 조심스럽게 적어 주세요. ${data.settings.requireApproval ? '기도팀이 확인한 뒤 공개됩니다.' : '올리면 바로 공개됩니다.'}</p>` +
+    : `<p class="hint">가까운 이야기일수록 조심스럽게 적어 주세요. ${data.settings.requireApproval ? '기도팀이 확인한 뒤 공개됩니다.' : '올리면 바로 공개됩니다.'}</p>${photoChooser()}` +
       field('이름 (또는 별명)', 'name', 'text', store.get('name') || '', 'maxlength="20" placeholder="예: 김은혜 집사" autocomplete="off"') +
       '<label><input type="checkbox" name="anon" value="1"> 다른 사람에게는 &lsquo;익명&rsquo;으로 보이게 (기도팀은 이름을 볼 수 있습니다)</label>' +
       `<label>분류<select name="cat">${catOptions('family')}</select></label>`;
-  dialog(official ? '공동 기도제목 올리기' : '기도제목 나누기',
-    body + `<label>기도제목 <span class="counter"></span><textarea name="text" required minlength="5" maxlength="${official ? 1500 : 500}" placeholder="${official ? '예: 다음 주 청년부 수련회를 위해 / 교회를 위한 공동기도문 (최대 1500자)' : '무엇을 위해 기도해 드릴까요?'}"></textarea></label>` +
+  dialog(official ? '공동 기도제목 올리기' : '내 기도제목 올리기',
+    body + `<label>기도제목 <span class="counter"></span><textarea name="text" maxlength="${official ? 1500 : 500}" placeholder="${official ? '예: 다음 주 청년부 수련회를 위해 / 교회를 위한 공동기도문 (최대 1500자)' : '무엇을 위해 기도해 드릴까요?'}"></textarea></label>` +
     (official ? '' : `<label>공개 범위<select name="vis"><option value="public">모두에게 공개</option><option value="team">기도팀만 보기 (조용히 기도받고 싶어요)</option></select></label>
       ${field('수정용 PIN (숫자 4~8자리)', 'pin', 'text', '', 'required inputmode="numeric" pattern="\\d{4,8}" maxlength="8" autocomplete="off" placeholder="예: 1234"')}
       <p class="hint">나중에 고치거나 &lsquo;응답받았어요&rsquo;를 표시할 때 씁니다. 이 기기에서는 다시 묻지 않으니, 다른 기기를 위해 기억해 두세요.</p>
       <div class="hp" aria-hidden="true"><label>웹사이트<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>`),
     '올리기',
     async (f) => {
+      const text = String(f.get('text') || '').trim();
+      if (!st.blob && text.length < 5) throw new Error('기도제목을 글로 적거나, 사진을 올려 주세요.');
       if (!official) store.set('name', String(f.get('name') || '').trim());
-      const res = await api('submit', { ...Object.fromEntries(f.entries()), ...(official ? { official: 1 } : {}) });
+      const fields = { ...Object.fromEntries(f.entries()), ...(official ? { official: 1 } : {}) };
+      if (st.blob) fields.photo = st.blob;
+      const res = await api('submit', fields);
       await load();
       tab = res.state === 'approved' && !official ? 'open' : official ? 'open' : 'mine';
-      shown = PAGE; cat = '';
+      shown = PAGE; offShown = 10; cat = '';
+      location.hash = official ? 'official' : 'personal';
       render();
       toast(official ? '공동 기도제목을 올렸습니다.' : res.state === 'approved' ? '기도제목을 올렸습니다. 함께 기도하겠습니다.' : '올렸습니다. 기도팀이 확인한 뒤 공개됩니다.');
     });
   counter(); weekQuick();
+  st = photoSetup();
 }
 $('#shareBtn').addEventListener('click', () => submitDialog(false));
+$('#shareBtn2').addEventListener('click', () => submitDialog(false));
+$('#offAdd').addEventListener('click', () => submitDialog(true));
 
 /* ---------- 내 글 / 기도팀: 수정·응답·삭제 ---------- */
 function manageDialog(r) {
@@ -521,7 +590,7 @@ function manageDialog(r) {
       await load();
       toast('저장했습니다.');
     },
-    `<span class="left"><button type="button" class="btn danger" id="mDel">삭제</button></span><button type="button" class="btn" id="mAns">${r.answered ? '응답 내용 저장' : '🎉 응답받았어요'}</button>${r.answered ? '<button type="button" class="btn" id="mUndo">다시 기도 중으로</button>' : ''}`);
+    `<span class="left"><button type="button" class="btn danger" id="mDel">삭제</button></span><button type="button" class="btn" id="mAns">${r.answered ? '응답 내용 저장' : '응답받았어요'}</button>${r.answered ? '<button type="button" class="btn" id="mUndo">다시 기도 중으로</button>' : ''}`);
   counter();
   const run = async (action, fields, msg) => {
     try {
@@ -570,9 +639,9 @@ function showPray() {
   $('#prayCount').textContent = `${qi + 1} / ${queue.length}`;
   stage.innerHTML = `<div class="bar-progress"><i style="width:${(qi / queue.length) * 100}%"></i></div>
     <div class="pray-card"><span class="tag ${r.official ? 'official' : ''}">${r.official ? '교회 공동기도' + (r.week ? ' · ' + esc(r.week) : '') : esc(data.cats[r.cat] || '기타')}</span>
-    <p class="body">${esc(r.text)}</p><p class="by">— ${r.official ? esc(data.settings.churchName) + ' 기도팀' : esc(r.name || '익명')}</p></div>
+    ${r.photo ? `<img class="praypic" src="${photoUrl(r.photo, 1000)}" alt="올린 사진">` : ''}${photoOnly(r) ? '' : `<p class="body">${esc(r.text)}</p>`}<p class="by">— ${r.official ? esc(data.settings.churchName) + ' 기도팀' : esc(r.name || '익명')}</p></div>
     <p class="pray-guide">잠시 눈을 감고, 이 제목을 위해 마음을 모아 기도해 주세요.</p>
-    <div class="pray-btns"><button class="btn glow" id="prayDo">🙏 ${r.prayedToday ? '다음 기도제목으로' : '기도했어요'}</button><button class="btn light" id="praySkip">건너뛰기</button></div>`;
+    <div class="pray-btns"><button class="btn glow" id="prayDo">${r.prayedToday ? '다음 기도제목으로' : '기도했어요'}</button><button class="btn light" id="praySkip">건너뛰기</button></div>`;
   $('#prayDo').onclick = async () => {
     prayedNow++;
     if (!r.prayedToday) {
@@ -605,20 +674,26 @@ $('#adminBtn').addEventListener('click', () => {
     });
 });
 
-async function shrinkImage(file) {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1800 / bmp.width);
+async function shrinkImage(file, max = 1800, q = 0.85) {
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { throw new Error('사진을 읽지 못했습니다. 다른 사진을 골라 주세요.'); }
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas');
   c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('사진을 읽지 못했습니다.'))), 'image/jpeg', 0.85));
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('사진을 읽지 못했습니다.'))), 'image/jpeg', q));
 }
 function settingsDialog() {
   const s = data.settings;
   const opts = (map, sel) => Object.entries(map).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
   dialog('설정',
     field('교회 이름', 'churchName', 'text', s.churchName, 'required') +
-    field('앱 이름', 'title', 'text', s.title) +
+    `<fieldset><legend>로고 옆 글씨</legend>
+       <label>글씨 내용 (비우면 표시하지 않음)<input type="text" name="title" value="${esc(s.title)}" maxlength="20"></label>
+       <label>글씨 크기<select name="brandSize">${opts(BRAND_SIZES, s.brandSize || 'l')}</select></label>
+       <label>글씨 색 <input type="color" name="brandColor" value="${esc(s.brandColor || PALETTES[s.palette || 'blue'][1])}"></label>
+       <label class="chk"><input type="checkbox" name="brandAuto" value="1" ${s.brandColor ? '' : 'checked'}> 앱 전체 색 조합에 맞추기</label>
+       <p class="hint">글꼴은 아래 &lsquo;제목 글꼴&rsquo;을 따릅니다. 모든 화면에 똑같이 적용됩니다.</p></fieldset>` +
     field('첫 화면 문구', 'greeting', 'text', s.greeting, 'maxlength="80"') +
     `<label>이번 주 말씀 (선택)<textarea name="verse" maxlength="300" placeholder="본문 내용을 직접 입력해 주세요">${esc(s.verse)}</textarea></label>` +
     field('말씀 출처', 'verseRef', 'text', s.verseRef, 'maxlength="40" placeholder="예: 빌립보서 4:6-7"') +
@@ -655,6 +730,8 @@ function settingsDialog() {
       const body = Object.fromEntries(f);
       if (body.heroAuto) body.heroColor = '';
       delete body.heroAuto;
+      if (body.brandAuto) body.brandColor = '';
+      delete body.brandAuto;
       body.homeUrl = body.homeUrl.trim();
       if (body.homeUrl && !/^https?:\/\//i.test(body.homeUrl)) body.homeUrl = 'https://' + body.homeUrl;
       body.requireApproval = f.get('requireApproval') ? '1' : '';
@@ -670,10 +747,13 @@ function settingsDialog() {
     });
   const form = $('#dlgForm');
   let pimg;
-  const cur = () => { const o = Object.fromEntries(new FormData(form)); delete o.heroFile; if (o.heroAuto) o.heroColor = ''; return o; };
+  const cur = () => { const o = Object.fromEntries(new FormData(form)); delete o.heroFile; if (o.heroAuto) o.heroColor = ''; if (o.brandAuto) o.brandColor = ''; return o; };
   const preview = () => applyLook(cur(), pimg);
   form.querySelectorAll('[name=heroDim],[name=heroColor]').forEach((el) => { el.oninput = preview; });
   form.querySelector('[name=heroFile]').onchange = (e) => { const f = e.target.files[0]; pimg = f ? URL.createObjectURL(f) : undefined; preview(); };
+  const brandPreview = () => applyBrand(cur());
+  form.querySelectorAll('[name=title],[name=brandSize],[name=brandColor],[name=brandAuto]').forEach((el) => { el.oninput = brandPreview; el.onchange = brandPreview; });
+  form.querySelector('[name=brandColor]').addEventListener('input', () => { form.querySelector('[name=brandAuto]').checked = false; brandPreview(); });
   const fontPreview = () => applyFont(cur());
   form.querySelectorAll('[name=font],[name=titleFont]').forEach((el) => { el.oninput = fontPreview; });
   form.querySelectorAll('[data-color]').forEach((b) => { b.onclick = () => { form.querySelector('[name=heroColor]').value = b.dataset.color; form.querySelector('[name=heroAuto]').checked = false; preview(); }; });
@@ -687,7 +767,7 @@ function settingsDialog() {
     };
   });
   form.querySelectorAll('[name=homeLabel],[name=homeStyle]').forEach((el) => { el.oninput = () => applyHomeButton(Object.fromEntries(new FormData(form))); });
-  $('#dlg').addEventListener('close', () => { applyLook(data.settings); applyHomeButton(data.settings); applyFont(); applyPalette(data.settings.palette); }, { once: true });
+  $('#dlg').addEventListener('close', () => { applyLook(data.settings); applyHomeButton(data.settings); applyFont(); applyBrand(data.settings); applyPalette(data.settings.palette); }, { once: true });
 }
 function passwordDialog() {
   dialog('비밀번호 바꾸기',
@@ -756,7 +836,7 @@ function bulletinDialog() {
 $('#adminbar').addEventListener('click', async (e) => {
   const act = e.target.closest('button')?.dataset.act;
   if (act === 'official') submitDialog(true);
-  if (act === 'pending') { tab = 'pending'; cat = ''; shown = PAGE; render(); $('.viewbar').scrollIntoView({ behavior: 'smooth' }); }
+  if (act === 'pending') { tab = 'pending'; cat = ''; shown = PAGE; if (viewOf() === 'personal') render(); else location.hash = 'personal'; }
   if (act === 'bulletin') bulletinDialog();
   if (act === 'settings') settingsDialog();
   if (act === 'managers') managersDialog();
@@ -772,12 +852,14 @@ load().then(() => {
   const r = id && find(id);
   if (!r) return;
   tab = isOfficial(r) || inTab(r, 'open') ? 'open' : inTab(r, 'thanks') ? 'thanks' : r.mine ? 'mine' : 'open';
-  cat = ''; shown = 9999;
+  cat = ''; shown = 9999; offShown = 9999;
+  location.hash = r.official ? 'official' : 'personal';
   render();
   const el = document.getElementById('r-' + r.id);
   if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); }
 }).catch((err) => {
-  $('#list').innerHTML = `<div class="empty-msg">${esc(err.message)}</div>`;
+  $('#home').insertAdjacentHTML('afterbegin', `<div class="empty-msg">${esc(err.message)}</div>`);
+  showView();
 });
 
 /* 머리글: 스크롤하면 얇은 그림자 */
