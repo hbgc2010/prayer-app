@@ -860,6 +860,11 @@ load().then(() => {
 }).catch((err) => {
   $('#home').insertAdjacentHTML('afterbegin', `<div class="empty-msg">${esc(err.message)}</div>`);
   showView();
+}).finally(() => {
+  // 처음 불러오는 동안 보이는 임시 화면(기본 색의 빈 화면)을 가리고, 준비되면 한 번에 보여 줍니다.
+  document.body.classList.add('ready');
+  const sp = $('#splash');
+  if (sp) { sp.classList.add('done'); setTimeout(() => sp.remove(), 400); }
 });
 
 /* 머리글: 스크롤하면 얇은 그림자 */
