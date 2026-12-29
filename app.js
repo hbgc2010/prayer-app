@@ -61,8 +61,23 @@ async function api(action, fields) {
   if (json.ok === false) throw new Error(json.error || '요청에 실패했습니다.');
   return json;
 }
+function cacheData() {
+  // 다음에 열 때 곧바로 보여 주려고 마지막 내용을 이 기기에 저장 (기도팀 로그인 중에는 저장하지 않음)
+  try {
+    if (data.admin) { localStorage.removeItem('cpray_cache'); return; }
+    let s = JSON.stringify(data);
+    if (s.length > 1200000) s = JSON.stringify({ ...data, requests: [] });
+    localStorage.setItem('cpray_cache', s);
+  } catch { /* 저장 공간이 막힌 브라우저 */ }
+}
+function finishSplash() {
+  document.body.classList.add('ready');
+  const sp = $('#splash');
+  if (sp) { sp.classList.add('done'); setTimeout(() => sp.remove(), 400); }
+}
 async function load() {
   data = await api('list');
+  cacheData();
   applyTheme();
   render();
 }
@@ -846,7 +861,12 @@ $('#adminbar').addEventListener('click', async (e) => {
   }
 });
 
-/* ---------- 시작: 공유받은 링크(?r=)로 오면 그 기도제목으로 ---------- */
+/* ---------- 시작: 지난번 내용을 먼저 보여 주고(있으면), 뒤에서 새로 받아 옵니다 ---------- */
+try {
+  const cached = JSON.parse(localStorage.getItem('cpray_cache') || 'null');
+  if (cached && cached.settings && cached.settings.churchName && !cached.admin) { data = cached; applyTheme(); render(); finishSplash(); }
+} catch { /* 저장된 내용이 깨졌으면 무시 */ }
+/* 공유받은 링크(?r=)로 오면 그 기도제목으로 */
 load().then(() => {
   const id = new URLSearchParams(location.search).get('r');
   const r = id && find(id);
@@ -860,12 +880,7 @@ load().then(() => {
 }).catch((err) => {
   $('#home').insertAdjacentHTML('afterbegin', `<div class="empty-msg">${esc(err.message)}</div>`);
   showView();
-}).finally(() => {
-  // 처음 불러오는 동안 보이는 임시 화면(기본 색의 빈 화면)을 가리고, 준비되면 한 번에 보여 줍니다.
-  document.body.classList.add('ready');
-  const sp = $('#splash');
-  if (sp) { sp.classList.add('done'); setTimeout(() => sp.remove(), 400); }
-});
+}).finally(finishSplash);
 
 /* 머리글: 스크롤하면 얇은 그림자 */
 addEventListener('scroll', () => document.querySelector('.bar').classList.toggle('scrolled', scrollY > 4), { passive: true });
