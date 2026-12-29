@@ -175,7 +175,10 @@ function applyLook(s, img) {
   hero.classList.toggle('light', !src && !!color && lum(color) > 150);
   hero.dataset.dim = DIMS[s.heroDim] ? s.heroDim : 'mid';
 }function applyTextSize() {
-  const size = SIZES[store.get('text')] ? store.get('text') : data.settings.textSize || 'normal';
+  const phone = isMobile || matchMedia('(max-width: 760px)').matches;
+  const base = data.settings.textSize || 'big';
+  // 방문자가 직접 고른 크기가 없으면: 관리자 설정을 따르되, 휴대폰은 최소 '크게'
+  const size = SIZES[store.get('text')] ? store.get('text') : (phone && base === 'normal' ? 'big' : base);
   document.documentElement.dataset.text = size;
   document.querySelectorAll('.textsize button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.size === size));
 }
@@ -247,7 +250,7 @@ const SORTS = {
 };
 function inTab(r, t) {
   if (t === 'open') return isOpen(r) && !r.official;
-  if (t === 'thanks') return r.state === 'approved' && r.answered && r.vis === 'public';
+  if (t === 'thanks') return r.state === 'approved' && r.answered && r.vis === 'public' && !r.official;
   if (t === 'mine') return r.mine;
   if (t === 'pending') return r.state !== 'approved';
   if (t === 'team') return r.state === 'approved' && r.vis === 'team';
@@ -626,8 +629,16 @@ function manageDialog(r) {
 let queue = [];
 let qi = 0;
 let prayedNow = 0;
+const weekOf = (r) => {
+  const w = String(r.week || '').replace(/\s+/g, '');
+  if (w) return 'w:' + w;
+  const d = new Date(r.created * 1000); d.setDate(d.getDate() - d.getDay());
+  return `d:${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+};
 function openPrayMode() {
-  const pool = data.requests.filter((r) => r.state === 'approved' && !r.answered);
+  // 교회 공동 기도제목은 가장 최근 주간에 올린 것만 (지난 주간 것은 함께 기도하기에서 빼기)
+  const latest = officialAll().find((r) => !r.answered);
+  const pool = data.requests.filter((r) => r.state === 'approved' && !r.answered && (!r.official || (latest && weekOf(r) === weekOf(latest))));
   // 공동 기도제목 먼저, 그다음 기도를 덜 받은 순서
   queue = pool.sort((a, b) => (b.official - a.official) || (a.prayers - b.prayers) || (Math.random() - .5));
   qi = 0; prayedNow = 0;
